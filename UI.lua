@@ -440,21 +440,29 @@ local function showCloseConfirmation(ui)
         return
     end
     local checklist = ui.controller:GetCloseChecklist(active.id)
-    local ageText = checklist.scan_age_seconds
-        and string.format(" Last scan %.0f second(s) ago%s.",
-            checklist.scan_age_seconds,
-            checklist.scan_age_seconds > 60 and " — refresh before closing if possible" or "")
-        or ""
-    local scanText = checklist.scan_complete
-        and string.format("Inbox scan: complete (%d/%d messages).%s", checklist.loaded, checklist.total, ageText)
-        or checklist.total > 0
-            and string.format("Inbox scan: incomplete (%d/%d messages).%s", checklist.loaded, checklist.total, ageText)
-            or "Inbox scan: unavailable; open and scan the mailbox before closing if possible."
+    local scanText, paymentText
+    if not checklist.mailbox_open then
+        scanText = "Mailbox closed. Open it and review the inbox before closing."
+    elseif not checklist.has_scan then
+        scanText = "Inbox not scanned. Use Refresh inbox on the Collect tab and review payments."
+    else
+        local ageText = checklist.scan_age_seconds
+            and string.format(" Last scan %.0f second(s) ago.", checklist.scan_age_seconds)
+            or " Scan age unknown."
+        local current = checklist.scan_age_seconds and checklist.scan_age_seconds <= 60
+        local scanState = (checklist.scan_complete and "complete" or "incomplete")
+            .. (current and "" or "; not current")
+        local refreshText = (checklist.scan_complete and current) and ""
+            or " Use Refresh inbox on the Collect tab and review payments before closing."
+        scanText = string.format("Inbox scan: %s (%d/%d messages).%s%s",
+            scanState, checklist.loaded, checklist.total, ageText, refreshText)
+        paymentText = string.format("Last scan: %d eligible payment(s) in scanned messages (%s).",
+            checklist.eligible_waiting, formatMoney(checklist.waiting_copper))
+    end
     local checklistText = string.format(
-        "CUTOFF CHECKLIST\n[ ] %s\n[ ] %d currently eligible payment(s) remain in the scanned inbox (%s).\n[ ] %d item(s) need review%s.\n[ ] Return any mail received after the cutoff to its sender.",
+        "CUTOFF CHECKLIST\n[ ] %s\n[ ] %s\n[ ] %d item(s) need review%s.\n[ ] Return any mail received after the cutoff to its sender.",
         scanText,
-        checklist.eligible_waiting,
-        formatMoney(checklist.waiting_copper),
+        paymentText or "Waiting payments are unknown without an inbox scan.",
         checklist.unresolved,
         checklist.unresolved > 0 and " — closing is blocked until resolved" or ""
     )

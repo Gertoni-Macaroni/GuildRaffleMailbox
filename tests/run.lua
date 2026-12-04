@@ -1162,9 +1162,11 @@ test("panel initialization exposes the collector toggle and slash command", func
     local priorDropdownSetText = UIDropDownMenu_SetText
     local dropdownItems = {}
     local lastPopupName
+    local lastPopupText
     local lastPopupData
-    StaticPopup_Show = function(name, _, _, data)
+    StaticPopup_Show = function(name, text, _, data)
         lastPopupName = name
+        lastPopupText = text
         lastPopupData = data
     end
     UIDropDownMenu_Initialize = function(frame, callback)
@@ -1333,8 +1335,30 @@ test("panel initialization exposes the collector toggle and slash command", func
     truthy(ns.UI.instance.pages.active.shown)
     contains(ns.UI.instance.active_round_title.text, "Test raffle")
     truthy(ns.UI.instance.active_round_export.enabled)
+    local checksBeforeClose = world.check_calls
     ns.UI.instance.active_round_close.scripts.OnClick()
     equal(lastPopupName, "GUILD_RAFFLE_CLOSE")
+    contains(lastPopupText, "Inbox scan: complete (")
+    contains(lastPopupText, "Last scan: 1 eligible payment(s)")
+    world.time = world.time + 61
+    ns.UI.instance.active_round_close.scripts.OnClick()
+    contains(lastPopupText, "complete; not current")
+    contains(lastPopupText, "Last scan 61 second(s) ago")
+    contains(lastPopupText, "Use Refresh inbox")
+    world.total_override = #world.mails + 1
+    world.controller:OnInboxUpdate()
+    ns.UI.instance.active_round_close.scripts.OnClick()
+    contains(lastPopupText, "Inbox scan: incomplete")
+    contains(lastPopupText, "Use Refresh inbox")
+    world.total_override = nil
+    world.controller:OnEvent("MAIL_CLOSED")
+    ns.UI.instance.active_round_close.scripts.OnClick()
+    contains(lastPopupText, "Mailbox closed")
+    contains(lastPopupText, "Waiting payments are unknown")
+    equal(world.check_calls, checksBeforeClose)
+    equal(world.take_calls, 0)
+    world.controller:OnEvent("MAIL_SHOW")
+    world.controller:OnInboxUpdate()
     collectToEnd(world)
     ns.UI.Refresh()
     equal(ns.UI.instance.active_round_payments.text, "1")

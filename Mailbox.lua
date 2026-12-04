@@ -1538,6 +1538,8 @@ function Controller:GetCloseChecklist(roundId)
         end
     end
     return {
+        mailbox_open = self.mailbox_open,
+        has_scan = snapshot ~= nil,
         scan_complete = complete,
         loaded = snapshot and snapshot.loaded or 0,
         total = snapshot and snapshot.total or 0,
